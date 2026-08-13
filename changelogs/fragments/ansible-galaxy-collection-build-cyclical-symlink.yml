@@ -1,0 +1,4 @@
+---
+bugfixes:
+- ansible-galaxy - ``collection build`` now skips a directory symlink that points at one of its own parent directories,
+  instead of preserving it in the built artifact where it forms a cyclical reference.

@@ -24,6 +24,37 @@
     path: '{{ galaxy_dir }}/scratch/ansible_test/my_collection/docs/README.md'
     state: absent
 
+- name: create a symbolic link that points back at the collection top-level directory
+  ansible.builtin.file:
+    src: '..'
+    dest: '{{ galaxy_dir }}/scratch/ansible_test/my_collection/docs/cyclical'
+    state: link
+    force: yes
+
+- name: build collection containing a cyclical symlink
+  command: ansible-galaxy collection build --force {{ galaxy_verbosity }}
+  args:
+    chdir: '{{ galaxy_dir }}/scratch/ansible_test/my_collection'
+  register: cyclical_symlink_build
+
+- name: list the contents of the collection built with a cyclical symlink
+  command: tar -tf {{ galaxy_dir }}/scratch/ansible_test/my_collection/ansible_test-my_collection-1.0.0.tar.gz
+  register: cyclical_symlink_tar
+
+- name: assert the cyclical symlink is skipped and kept out of the artifact
+  assert:
+    that:
+      - '"which would create a cyclical reference" in cyclical_symlink_build.stderr'
+      - '"docs/cyclical" not in cyclical_symlink_tar.stdout_lines'
+
+- name: remove the cyclical symbolic link and the artifact built from it
+  ansible.builtin.file:
+    path: '{{ item }}'
+    state: absent
+  loop:
+    - '{{ galaxy_dir }}/scratch/ansible_test/my_collection/docs/cyclical'
+    - '{{ galaxy_dir }}/scratch/ansible_test/my_collection/ansible_test-my_collection-1.0.0.tar.gz'
+
 - name: build basic collection based on current directory
   command: ansible-galaxy collection build {{ galaxy_verbosity }}
   args:

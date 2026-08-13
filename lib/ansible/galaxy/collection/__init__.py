@@ -1239,6 +1239,11 @@ def _build_files_manifest_walk(b_collection_path, namespace, name, ignore_patter
                                         % to_text(b_abs_path))
                         continue
 
+                    if _is_child_path(b_abs_path, b_link_target):
+                        display.warning("Skipping '%s' as it is a symbolic link to one of its own parent directories, "
+                                        "which would create a cyclical reference" % to_text(b_abs_path))
+                        continue
+
                 manifest['files'].append(_make_entry(rel_path, 'dir'))
 
                 if not os.path.islink(b_abs_path):

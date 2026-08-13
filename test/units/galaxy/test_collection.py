@@ -778,6 +778,50 @@ def test_build_ignore_symlink_target_outside_collection(collection_input, monkey
                                                "the collection" % to_text(link_path)
 
 
+def test_build_ignore_symlink_target_is_collection_root(collection_input, monkeypatch):
+    input_dir = collection_input[0]
+
+    mock_display = MagicMock()
+    monkeypatch.setattr(Display, 'warning', mock_display)
+
+    # A symlink such as `namespace/name -> ..` resolves to the collection's own top-level
+    # directory, so anything that dereferences it while copying recurses without end.
+    link_dir = os.path.join(input_dir, 'namespace')
+    os.mkdir(link_dir)
+    link_path = os.path.join(link_dir, 'name')
+    os.symlink('..', link_path)
+
+    actual = collection._build_files_manifest(to_bytes(input_dir), 'namespace', 'collection', [], Sentinel, None)
+    for manifest_entry in actual['files']:
+        assert manifest_entry['name'] != 'namespace/name'
+
+    assert mock_display.call_count == 1
+    assert mock_display.mock_calls[0][1][0] == "Skipping '%s' as it is a symbolic link to one of its own parent " \
+                                               "directories, which would create a cyclical reference" % to_text(link_path)
+
+
+def test_build_ignore_symlink_target_is_parent_directory(collection_input, monkeypatch):
+    input_dir = collection_input[0]
+
+    mock_display = MagicMock()
+    monkeypatch.setattr(Display, 'warning', mock_display)
+
+    # The target stays inside the collection but is still an ancestor of the symlink,
+    # so it forms a cycle in the same way a link to the collection root does.
+    nested_dir = os.path.join(input_dir, 'playbooks', 'nested')
+    os.makedirs(nested_dir)
+    link_path = os.path.join(nested_dir, 'linked')
+    os.symlink('..', link_path)
+
+    actual = collection._build_files_manifest(to_bytes(input_dir), 'namespace', 'collection', [], Sentinel, None)
+    for manifest_entry in actual['files']:
+        assert manifest_entry['name'] != 'playbooks/nested/linked'
+
+    assert mock_display.call_count == 1
+    assert mock_display.mock_calls[0][1][0] == "Skipping '%s' as it is a symbolic link to one of its own parent " \
+                                               "directories, which would create a cyclical reference" % to_text(link_path)
+
+
 def test_build_copy_symlink_target_inside_collection(collection_input):
     input_dir = collection_input[0]
 
